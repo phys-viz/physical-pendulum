@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Physical Pendulum Virtual Lab</title>
+<style>
+  :root{
+    --bg:#070b0f;
+    --panel:#121820;
+    --panel2:#0c1117;
+    --border:#2c3743;
+    --text:#f3f6f8;
+    --muted:#aab7c4;
+    --cyan:#14d9ff;
+    --cyan2:#0fb8d6;
+    --green:#43b85a;
+    --amber:#f1aa31;
+    --red:#e34b4b;
+    --purple:#c54dff;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; background:radial-gradient(circle at top left,#111820 0%,#070b0f 45%,#040608 100%); color:var(--text); font-family:Inter,Segoe UI,Arial,sans-serif; overflow:hidden; }
+  .app{ height:100vh; display:grid; grid-template-rows:1fr; gap:0; }
+  .sideHeader{ display:flex; align-items:center; gap:10px; margin:0 0 10px; padding:4px 2px 10px; border-bottom:1px solid rgba(255,255,255,.07); }
+  .sideHeader .flask{ width:30px; height:30px; display:grid; place-items:center; color:var(--cyan); filter:drop-shadow(0 0 8px rgba(20,217,255,.35)); flex:0 0 auto; }
+  .sideHeader .titleText{ font-weight:900; letter-spacing:.2px; font-size:21px; line-height:1.05; }
+  main{ display:grid; grid-template-columns:minmax(620px,1fr) 465px; gap:14px; padding:12px 16px 16px 16px; min-height:0; }
+  .simWrap,.side{ border:1px solid var(--border); border-radius:14px; background:linear-gradient(145deg,rgba(17,24,32,.78),rgba(7,10,14,.72)); box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.035); min-height:0; }
+  .simWrap{ position:relative; overflow:hidden; }
+  canvas{ width:100%; height:100%; display:block; cursor:crosshair; }
+  .side{ padding:12px; overflow:auto; }
+  .section{ border:1px solid #2a3440; background:linear-gradient(180deg,rgba(22,29,38,.92),rgba(11,15,21,.92)); border-radius:12px; padding:13px 14px; margin-bottom:10px; box-shadow:inset 0 1px 0 rgba(255,255,255,.04); }
+  .sectionTitle{ display:flex; align-items:center; gap:10px; color:var(--cyan); font-weight:800; margin-bottom:11px; font-size:17px; }
+  .badge{ width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:rgba(20,217,255,.18); color:var(--cyan); font-weight:900; box-shadow:0 0 12px rgba(20,217,255,.20); }
+  .row{ display:grid; grid-template-columns:122px 1fr; gap:12px; align-items:center; margin:9px 0; }
+  .row.compact{ grid-template-columns:122px 1fr 58px; }
+  label{ color:#e6edf3; font-weight:700; font-size:14px; }
+  .small{ color:var(--muted); font-size:12.5px; line-height:1.35; }
+  select,input[type="number"]{ width:100%; height:34px; border-radius:7px; border:1px solid #3a4654; background:#0c1117; color:var(--text); padding:0 10px; font-weight:600; }
+  .readOnly{ height:34px; border-radius:7px; border:1px solid #303b47; background:#0b1016; color:#dfe7ee; padding:8px 10px; font-weight:700; }
+  input[type="range"]{ width:100%; accent-color:var(--cyan); }
+  .toggle{ display:grid; grid-template-columns:1fr 1fr; border-radius:999px; overflow:hidden; border:1px solid #34414d; background:#0a0e13; height:34px; }
+  .toggle button{ border:0; background:transparent; color:#d8e2ea; font-weight:800; cursor:pointer; }
+  .toggle button.active{ background:linear-gradient(180deg,#1ee8ff,#0ebad7); color:#001015; box-shadow:0 0 16px rgba(20,217,255,.35); }
+  .btnRow{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:7px; }
+  .btnRow.three{ grid-template-columns:1fr 1fr 1fr; }
+  .toolLabel{ color:#c9d8e3; font-weight:900; font-size:13px; margin:4px 0 6px; letter-spacing:.2px; }
+  .toolLine{ margin-top:10px; display:grid; grid-template-columns:1fr; }
+  button.action{ height:40px; border-radius:8px; border:1px solid rgba(255,255,255,.1); color:#fff; font-weight:900; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 12px rgba(0,0,0,.25); }
+  button.green{ background:linear-gradient(180deg,#53ce68,#319c45); }
+  button.amber{ background:linear-gradient(180deg,#ffc34d,#cf8518); color:#101010; }
+  button.red{ background:linear-gradient(180deg,#fa5b5b,#b92929); }
+  button.cyan{ background:linear-gradient(180deg,#1fdcff,#0a9fbc); color:#001015; }
+  button.dark{ background:linear-gradient(180deg,#202832,#121820); color:#e9f2f7; }
+  button.action.selected{ outline:2px solid rgba(20,217,255,.95); box-shadow:0 0 0 3px rgba(20,217,255,.14), inset 0 1px 0 rgba(255,255,255,.18),0 5px 14px rgba(0,0,0,.32); }
+  .statusPill{ display:inline-flex; align-items:center; justify-content:center; height:34px; border-radius:999px; padding:0 12px; border:1px solid #354351; background:#0b1016; color:#dfe8ee; font-weight:900; }
+  .statusPill.running{ color:#001015; background:linear-gradient(180deg,#1ee8ff,#0ebad7); border-color:#16cbe9; }
+  .timer{ display:grid; grid-template-columns:74px 1fr; gap:12px; align-items:center; margin-top:6px; }
+  .watchIcon{ font-size:48px; color:var(--cyan); text-align:center; filter:drop-shadow(0 0 8px rgba(20,217,255,.35)); }
+  .magTool{ display:grid; grid-template-columns:74px 1fr; gap:12px; align-items:center; margin-top:12px; }
+  .magIcon{ width:52px; height:52px; display:grid; place-items:center; justify-self:center; color:var(--cyan); filter:drop-shadow(0 0 8px rgba(20,217,255,.35)); }
+  .magIcon svg{ width:48px; height:48px; }
+  .digits{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:41px; color:var(--cyan); letter-spacing:1.5px; background:#060a0e; border:1px solid #101b24; border-radius:10px; padding:8px 11px; box-shadow:inset 0 0 20px rgba(20,217,255,.06); text-align:center; }
+  .formula{ background:#070b10; border:1px solid #273340; border-radius:10px; padding:12px; margin-top:8px; color:#edf6fb; line-height:1.55; font-size:14px; }
+  .formula .eq{ font-family:Cambria,Georgia,serif; font-size:17px; color:#fff; }
+  .warning{ display:none; color:#ffd166; font-size:12.5px; margin-top:4px; }
+  .warning.on{ display:block; }
+  .foot{ color:#94a6b4; font-size:12px; text-align:center; padding-top:3px; }
+  .modalBackdrop{ position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.58); z-index:10; padding:18px; }
+  .modalBackdrop.open{ display:grid; }
+  .modal{ width:min(560px,94vw); border:1px solid #32404d; border-radius:14px; background:linear-gradient(180deg,#171f2a,#0b1016); box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); padding:18px 20px; }
+  .modalHeader{ display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--cyan); font-size:20px; font-weight:900; margin-bottom:10px; }
+  .modalClose{ width:34px; height:34px; border-radius:8px; border:1px solid #3a4654; background:#0c1117; color:#dfe8ee; font-size:18px; font-weight:900; cursor:pointer; }
+  .instructions{ margin:0; padding-left:20px; color:#eaf2f8; line-height:1.55; font-size:14px; }
+  .instructions li{ margin:6px 0; }
+  @media (max-width: 1050px){
+    main{ grid-template-columns:1fr; overflow:auto; }
+    html,body{ overflow:auto; }
+    .simWrap{ height:65vh; min-height:500px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <section class="simWrap">
+      <canvas id="sim"></canvas>
+          </section>
+
+    <aside class="side">
+      <div class="sideHeader">
+        <div class="flask" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="30" height="30" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 5h16M28 5v18L10 54c-1 2 1 5 4 5h36c3 0 5-3 4-5L36 23V5"/>
+            <path d="M18 46h28M23 38h18"/>
+          </svg>
+        </div>
+        <div class="titleText">Physical Pendulum<br>Virtual Lab</div>
+      </div>
+      <div class="section">
+        <div class="sectionTitle">Uniform Meter Stick</div>
+        <div class="row"><label>Environment</label><div class="toggle"><button id="earthBtn">Earth</button><button id="unknownBtn" class="active">Unknown Planet</button></div></div>
+        <div class="row"><label>Pivot Position</label><input id="pivotSlider" type="range" min="0" max="50" value="28" step="0.5" aria-label="move pivot along meter stick"/></div>
+        <div class="row compact"><label>View Scale</label><input id="zoomSlider" type="range" min="80" max="100" value="100" step="1" aria-label="view scale"/><div class="readOnly" id="zoomVal">100%</div></div>
+      </div>
+
+      <div class="section">
+        <div class="sectionTitle">Motion</div>
+        <div class="row"><label>Status</label><div class="statusPill" id="motionStatus">Paused</div></div>
+        <div class="row"><label>Angle</label><div class="readOnly" id="angleVal">0.0°</div></div>
+        <div class="btnRow">
+          <button class="action green selected" id="runToggleBtn">▶ Release</button>
+          <button class="action red" id="resetMotionBtn">↻ Reset to Middle</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="sectionTitle">Tools</div>
+        <div class="toolLabel">Stopwatch</div>
+        <div class="timer">
+          <div class="watchIcon">⏱</div>
+          <div class="digits" id="timeDisplay">00:00.00</div>
+        </div>
+        <div class="btnRow">
+          <button class="action cyan" id="timerStartBtn">▶ Start Timing</button>
+          <button class="action dark" id="timerResetBtn">↻ Reset</button>
+        </div>
+        <div class="toolLabel">Magnifier</div>
+        <div class="magTool">
+          <div class="magIcon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="27" cy="27" r="17"></circle>
+              <path d="M40 40l15 15"></path>
+              <path d="M18 23c2-5 6-8 12-8" opacity=".55"></path>
+            </svg>
+          </div>
+          <button class="action dark selected" id="magBtn">Magnifier On</button>
+        </div>
+        <div class="toolLine">
+          <button class="action dark" id="helpBtn">? Help / Instructions</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="modalBackdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal">
+    <div class="modalHeader">
+      <div id="helpTitle">Quick Instructions</div>
+      <button class="modalClose" id="helpCloseBtn" aria-label="Close instructions">×</button>
+    </div>
+    <ol class="instructions">
+      <li>Choose Earth or the unknown planet.</li>
+      <li>Move the pivot between 0 cm and 50 cm.</li>
+      <li>Use the magnifier to read the pivot position on the meterstick.</li>
+      <li>Calculate the pivot-to-center distance using 50 cm minus the pivot reading.</li>
+      <li>Pull the meterstick left or right, release it, and use the stopwatch to time oscillations.</li>
+      <li>Record your data outside the sim and repeat for several pivot positions.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+  const base = document.createElement('canvas');
+  const bctx = base.getContext('2d');
+
+  const angleVal = document.getElementById('angleVal');
+  const pivotSlider = document.getElementById('pivotSlider');
+  const earthBtn = document.getElementById('earthBtn');
+  const unknownBtn = document.getElementById('unknownBtn');
+  const runToggleBtn = document.getElementById('runToggleBtn');
+  const motionStatus = document.getElementById('motionStatus');
+  const resetMotionBtn = document.getElementById('resetMotionBtn');
+  const magBtn = document.getElementById('magBtn');
+  const zoomSlider = document.getElementById('zoomSlider');
+  const zoomVal = document.getElementById('zoomVal');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const timerStartBtn = document.getElementById('timerStartBtn');
+  const timerResetBtn = document.getElementById('timerResetBtn');
+  const helpBtn = document.getElementById('helpBtn');
+  const helpModal = document.getElementById('helpModal');
+  const helpCloseBtn = document.getElementById('helpCloseBtn');
+
+  let W = 1000, H = 700, dpr = 1;
+  let pxPerCm = 6.0;
+  let viewScale = 1.0;
+  let rodWidth = 58;
+  let pivotCm = 28;
+  let releaseAngleDeg = 0;
+  let theta = degToRad(releaseAngleDeg);
+  let omega = 0;
+  let running = false;
+  let environment = 'unknown';
+  const gEarth = 9.81;
+  const gUnknown = 3.72;
+  const L = 1.0;
+  const damping = 0.002;
+  let lastT = performance.now();
+
+  let anchor = {x: 0, y: 0};
+  let showMag = true;
+  let mag = {x: 250, y: 220, r: 92, zoom: 2.7};
+  let draggingMag = false;
+  let draggingRod = false;
+  let wasRunningBeforeDrag = false;
+  let pointerOffset = {x:0,y:0};
+
+  let timerState = 'stopped'; // stopped, armed, running
+  let timerStart = 0;
+  let timerAccum = 0;
+
+  function degToRad(d){ return d*Math.PI/180; }
+  function radToDeg(r){ return r*180/Math.PI; }
+
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
+    W = Math.floor(rect.width * dpr);
+    H = Math.floor(rect.height * dpr);
+    canvas.width = W; canvas.height = H;
+    base.width = W; base.height = H;
+    anchor.x = W * 0.50;
+    anchor.y = H * 0.34;
+    const margin = 64*dpr;
+    // Default view is sized like the earlier, larger scene for the normal pivot position.
+    // The slider provides a modest zoom-out for extreme pivot positions without changing the physics.
+    const designPivot = 28;
+    const defaultTopArm = Math.max(1, designPivot);
+    const defaultBottomArm = 100 - designPivot;
+    const fitHorizontalDefault = Math.max(3.0*dpr, (W/2 - margin) / defaultBottomArm);
+    const fitBelowDefault = Math.max(3.0*dpr, (H - anchor.y - margin) / defaultBottomArm);
+    const fitAboveDefault = Math.max(3.0*dpr, (anchor.y - margin) / defaultTopArm);
+    const defaultFit = Math.min(fitHorizontalDefault, fitBelowDefault, fitAboveDefault);
+    pxPerCm = defaultFit * viewScale;
+    rodWidth = Math.max(48*dpr, Math.min(62*dpr, pxPerCm * 10.0));
+    if (!mag.userMoved) {
+      const p = worldFromRodCm(pivotCm);
+      mag.x = p.x - 88*dpr;
+      mag.y = p.y - 20*dpr;
+      mag.r = Math.max(76*dpr, Math.min(104*dpr, W*0.09));
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function currentG(){ return environment === 'earth' ? gEarth : gUnknown; }
+
+  function localRodAxis(){ return {x: Math.sin(theta), y: Math.cos(theta)}; }
+  function worldFromRodCm(cm){
+    const a = localRodAxis();
+    const s = (cm - pivotCm) * pxPerCm;
+    return {x: anchor.x + a.x*s, y: anchor.y + a.y*s};
+  }
+  function rodCmFromWorld(x,y){
+    const a = localRodAxis();
+    const dx = x - anchor.x, dy = y - anchor.y;
+    const s = dx*a.x + dy*a.y;
+    return pivotCm + s/pxPerCm;
+  }
+
+  function updateAngleUI(){
+    releaseAngleDeg = radToDeg(theta);
+    angleVal.textContent = `${releaseAngleDeg.toFixed(1)}°`;
+  }
+
+  pivotSlider.addEventListener('input', () => {
+    pivotCm = parseFloat(pivotSlider.value);
+    setRunning(false); omega = 0;
+  });
+
+  earthBtn.addEventListener('click', () => { environment='earth'; earthBtn.classList.add('active'); unknownBtn.classList.remove('active'); });
+  unknownBtn.addEventListener('click', () => { environment='unknown'; unknownBtn.classList.add('active'); earthBtn.classList.remove('active'); });
+  runToggleBtn.addEventListener('click', () => {
+    setRunning(!running);
+  });
+  resetMotionBtn.addEventListener('click', () => {
+    setRunning(false);
+    omega = 0;
+    theta = 0;
+    updateAngleUI();
+  });
+  zoomSlider.addEventListener('input', () => {
+    viewScale = parseFloat(zoomSlider.value)/100;
+    zoomVal.textContent = `${zoomSlider.value}%`;
+    resize();
+  });
+  magBtn.addEventListener('click', () => {
+    showMag = !showMag;
+    magBtn.textContent = showMag ? 'Magnifier On' : 'Magnifier Off';
+    magBtn.classList.toggle('selected', showMag);
+  });
+
+  timerStartBtn.addEventListener('click', () => {
+    if(timerState === 'running'){
+      stopTimer();
+    } else if(timerState === 'armed'){
+      timerState = 'stopped';
+      timerStartBtn.textContent = '▶ Start Timing';
+      timerStartBtn.classList.remove('selected');
+    } else {
+      if(running) startTimerNow();
+      else {
+        timerState = 'armed';
+        timerStartBtn.textContent = 'Armed — Release to Start';
+        timerStartBtn.classList.add('selected');
+      }
+    }
+  });
+  timerResetBtn.addEventListener('click', () => { timerState='stopped'; timerAccum=0; timerStartBtn.textContent='▶ Start Timing'; timerStartBtn.classList.remove('selected'); updateTimer(); });
+  helpBtn.addEventListener('click', () => helpModal.classList.add('open'));
+  helpCloseBtn.addEventListener('click', () => helpModal.classList.remove('open'));
+  helpModal.addEventListener('click', e => { if(e.target === helpModal) helpModal.classList.remove('open'); });
+  window.addEventListener('keydown', e => { if(e.key === 'Escape') helpModal.classList.remove('open'); });
+
+  function setRunning(value){
+    const wasRunning = running;
+    running = value;
+    updateMotionUI();
+    if(running && timerState === 'armed'){
+      startTimerNow();
+    } else if(running && !wasRunning && timerState === 'running'){
+      // Resume the stopwatch after a paused simulation.
+      timerStart = performance.now();
+    } else if(!running && wasRunning && timerState === 'running'){
+      // Freeze the stopwatch while the simulation is paused.
+      timerAccum += performance.now() - timerStart;
+    }
+  }
+
+  function updateMotionUI(){
+    if(running){
+      runToggleBtn.textContent = 'Ⅱ Pause';
+      runToggleBtn.className = 'action amber selected';
+      motionStatus.textContent = 'Released / Moving';
+      motionStatus.classList.add('running');
+    } else {
+      runToggleBtn.textContent = '▶ Release';
+      runToggleBtn.className = 'action green selected';
+      motionStatus.textContent = 'Paused';
+      motionStatus.classList.remove('running');
+    }
+  }
+
+  function startTimerNow(){
+    timerState = 'running';
+    timerStart = performance.now();
+    timerStartBtn.textContent = '■ Stop Timing';
+    timerStartBtn.classList.add('selected');
+  }
+
+  function stopTimer(){
+    if(timerState === 'running' && running) timerAccum += performance.now() - timerStart;
+    timerState = 'stopped';
+    timerStartBtn.textContent = '▶ Start Timing';
+    timerStartBtn.classList.remove('selected');
+  }
+
+  function updateTimer(){
+    const elapsed = timerAccum + (timerState === 'running' && running ? performance.now()-timerStart : 0);
+    const totalHund = Math.floor(elapsed/10);
+    const hund = totalHund % 100;
+    const totalSec = Math.floor(elapsed/1000);
+    const sec = totalSec % 60;
+    const min = Math.floor(totalSec/60);
+    timeDisplay.textContent = `${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${String(hund).padStart(2,'0')}`;
+  }
+
+  function getPointer(e){
+    const rect = canvas.getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    return {x:(p.clientX-rect.left)*dpr, y:(p.clientY-rect.top)*dpr};
+  }
+  function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
+
+  canvas.addEventListener('pointerdown', e => {
+    const p = getPointer(e);
+    if(showMag && Math.hypot(p.x-mag.x,p.y-mag.y) < mag.r*1.15){
+      draggingMag = true; mag.userMoved = true; pointerOffset = {x:p.x-mag.x, y:p.y-mag.y}; canvas.setPointerCapture(e.pointerId); return;
+    }
+    const cm = rodCmFromWorld(p.x,p.y);
+    const nearest = worldFromRodCm(Math.max(0, Math.min(100, cm)));
+    const onRod = cm >= -3 && cm <= 103 && dist(p, nearest) < rodWidth*0.9;
+    if(onRod){
+      wasRunningBeforeDrag = running;
+      setRunning(false);
+      draggingRod = true; omega = 0; canvas.setPointerCapture(e.pointerId);
+      updateAngleFromPoint(p);
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = getPointer(e);
+    if(draggingMag){ mag.x = p.x - pointerOffset.x; mag.y = p.y - pointerOffset.y; }
+    if(draggingRod){ updateAngleFromPoint(p); }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if(draggingRod){ setRunning(wasRunningBeforeDrag); }
+    draggingRod = false; draggingMag = false;
+    try{ canvas.releasePointerCapture(e.pointerId); }catch(err){}
+  });
+  canvas.addEventListener('pointercancel', () => { draggingRod=false; draggingMag=false; });
+
+  function updateAngleFromPoint(p){
+    const dx = p.x - anchor.x;
+    const dy = p.y - anchor.y;
+    let a = Math.atan2(dx, dy);
+    a = Math.max(degToRad(-90), Math.min(degToRad(90), a));
+    theta = a; omega = 0; releaseAngleDeg = radToDeg(theta); updateAngleUI();
+  }
+
+  function step(dt){
+    if(running){
+      const d = Math.max(0, (50 - pivotCm)/100);
+      const I = (L*L)/12 + d*d;
+      const alpha = -(currentG()*d/I) * Math.sin(theta) - damping*omega;
+      omega += alpha*dt;
+      theta += omega*dt;
+      if(Math.abs(theta) > Math.PI/2){ theta = Math.sign(theta)*Math.PI/2; omega *= -0.4; }
+    }
+  }
+
+  function drawBackground(c){
+    const grad = c.createRadialGradient(W*0.25,H*0.12,0,W*0.52,H*0.50,Math.max(W,H)*0.7);
+    grad.addColorStop(0,'#111a22'); grad.addColorStop(0.55,'#070b10'); grad.addColorStop(1,'#030507');
+    c.fillStyle=grad; c.fillRect(0,0,W,H);
+    c.strokeStyle='rgba(255,255,255,.035)'; c.lineWidth=1*dpr;
+    for(let x=0;x<W;x+=80*dpr){ c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); }
+    for(let y=0;y<H;y+=80*dpr){ c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); }
+  }
+
+  function drawGuide(c){
+    c.save();
+    c.setLineDash([8*dpr,8*dpr]);
+    c.strokeStyle='rgba(180,195,210,.25)'; c.lineWidth=1.5*dpr;
+    c.beginPath(); c.moveTo(anchor.x, anchor.y-90*dpr); c.lineTo(anchor.x, H-60*dpr); c.stroke();
+    c.restore();
+
+    const r = (100-pivotCm)*pxPerCm;
+    c.save();
+    c.strokeStyle='rgba(20,217,255,.22)'; c.lineWidth=2*dpr; c.setLineDash([8*dpr,8*dpr]);
+    c.beginPath(); c.arc(anchor.x, anchor.y, r, Math.PI/2+degToRad(-90), Math.PI/2+degToRad(90)); c.stroke();
+    c.restore();
+  }
+
+  function roundedRect(c,x,y,w,h,r){
+    c.beginPath();
+    c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+  }
+
+  function drawRod(c){
+    c.save();
+    c.translate(anchor.x, anchor.y);
+    c.rotate(-theta); // screen coordinate correction? Actually y-axis down; local y along rod after rotate by -theta gives x=-sin? test visually
+    // Correction: use transform matching worldFromRodCm: x = sin(theta)*s, y=cos(theta)*s
+    c.setTransform(Math.cos(-theta), Math.sin(-theta), -Math.sin(-theta), Math.cos(-theta), anchor.x, anchor.y);
+    // But this gives local y -> (-sin(-theta), cos(-theta)) = (sin theta, cos theta). good.
+
+    const topY = -pivotCm*pxPerCm;
+    const len = 100*pxPerCm;
+    const x0 = -rodWidth/2;
+    const wood = c.createLinearGradient(x0,0,x0+rodWidth,0);
+    wood.addColorStop(0,'#d59a55'); wood.addColorStop(.22,'#f0bd78'); wood.addColorStop(.55,'#ffd28d'); wood.addColorStop(.82,'#e2a461'); wood.addColorStop(1,'#b97738');
+    c.fillStyle = wood;
+    c.beginPath(); c.rect(x0, topY, rodWidth, len); c.fill();
+    c.strokeStyle='rgba(80,40,12,.65)'; c.lineWidth=1.4*dpr; c.stroke();
+
+    // wood grain
+    c.save(); c.clip();
+    c.globalAlpha=.18; c.strokeStyle='#6c3d17'; c.lineWidth=.8*dpr;
+    for(let i=0;i<11;i++){
+      const x = x0 + (i+0.5)*rodWidth/11;
+      c.beginPath();
+      c.moveTo(x, topY+8*dpr);
+      for(let y=topY+8*dpr; y<topY+len-8*dpr; y+=28*dpr){ c.lineTo(x + Math.sin(y*0.015+i)*1.4*dpr, y); }
+      c.stroke();
+    }
+    c.restore();
+
+    // centimeter ticks: 1 cm ticks, 5 cm ticks, bold 10 cm lines.
+    // Number labels are drawn afterward on a small wood-colored patch so the bold line
+    // does not appear through the numerals.
+    c.strokeStyle='#21150a'; c.fillStyle='#1e1207'; c.lineCap='butt';
+    const labels = [];
+    for(let cm=1; cm<=99; cm++){
+      const y = (cm-pivotCm)*pxPerCm;
+      let tick = 10*dpr;
+      let lw = 1*dpr;
+      if(cm%10===0){ tick=rodWidth-8*dpr; lw=1.85*dpr; labels.push({cm,y}); }
+      else if(cm%5===0){ tick=24*dpr; lw=1.25*dpr; }
+      c.lineWidth=lw;
+      c.beginPath();
+      c.moveTo(x0+4*dpr, y);
+      c.lineTo(x0+4*dpr+tick, y);
+      c.stroke();
+    }
+
+    for(const {cm,y} of labels){
+      c.save();
+      const fontSize = Math.max(10*dpr, pxPerCm*1.9);
+      c.font = `800 ${fontSize}px Segoe UI, Arial`;
+      c.textAlign='center';
+      c.textBaseline='middle';
+      const label = String(cm);
+      const metrics = c.measureText(label);
+      const tw = metrics.width;
+      const th = fontSize * 0.94;
+      // Cover the bold tick under the number so the printed number sits on top of the line.
+      c.fillStyle='rgba(244,190,116,.96)';
+      c.fillRect(-tw/2 - 3*dpr, y - th/2, tw + 6*dpr, th);
+      c.strokeStyle='rgba(255,228,177,.50)';
+      c.lineWidth=2.2*dpr;
+      c.strokeText(label, 0, y);
+      c.fillStyle='#1e1207';
+      c.fillText(label, 0, y);
+      c.restore();
+    }
+
+    // small pivot dot at 0 local
+    c.fillStyle='#ff4c4c'; c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=1.5*dpr;
+    c.beginPath(); c.arc(0, 0, 7.5*dpr, 0, Math.PI*2); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  function drawLabels(c){
+    // No in-canvas labels; students use the dot and meterstick markings.
+  }
+
+  function drawScene(c){
+    drawBackground(c);
+    drawGuide(c);
+    drawRod(c);
+    drawLabels(c);
+  }
+
+  function drawMagnifier(c){
+    if(!showMag) return;
+    const r = mag.r;
+    const z = mag.zoom;
+    // handle behind lens
+    c.save();
+    c.translate(mag.x,mag.y);
+    c.rotate(degToRad(43));
+    c.lineCap='round';
+    c.strokeStyle='rgba(0,0,0,.70)'; c.lineWidth=28*dpr; c.beginPath(); c.moveTo(r*.66,r*.66); c.lineTo(r*1.58,r*1.58); c.stroke();
+    const hg = c.createLinearGradient(r*.66,r*.66,r*1.58,r*1.58);
+    hg.addColorStop(0,'#c98748'); hg.addColorStop(.35,'#8a5429'); hg.addColorStop(.72,'#5b3318'); hg.addColorStop(1,'#2c160b');
+    c.strokeStyle=hg; c.lineWidth=19*dpr; c.beginPath(); c.moveTo(r*.66,r*.66); c.lineTo(r*1.58,r*1.58); c.stroke();
+    c.strokeStyle='rgba(255,214,160,.45)'; c.lineWidth=3*dpr; c.beginPath(); c.moveTo(r*.73,r*.70); c.lineTo(r*1.48,r*1.44); c.stroke();
+    c.restore();
+
+    // lens clip with magnified base scene
+    c.save();
+    c.beginPath(); c.arc(mag.x,mag.y,r,0,Math.PI*2); c.clip();
+    c.drawImage(base, mag.x-r/z, mag.y-r/z, 2*r/z, 2*r/z, mag.x-r, mag.y-r, 2*r, 2*r);
+    const glassGrad = c.createRadialGradient(mag.x-r*.35, mag.y-r*.45, r*.05, mag.x, mag.y, r);
+    glassGrad.addColorStop(0,'rgba(255,255,255,.22)');
+    glassGrad.addColorStop(.45,'rgba(80,160,190,.08)');
+    glassGrad.addColorStop(1,'rgba(255,255,255,.02)');
+    c.fillStyle=glassGrad; c.fillRect(mag.x-r,mag.y-r,2*r,2*r);
+    // subtle center line
+    c.strokeStyle='rgba(255,255,255,.18)'; c.lineWidth=1*dpr;
+    c.beginPath(); c.moveTo(mag.x,mag.y-r*.80); c.lineTo(mag.x,mag.y+r*.80); c.stroke();
+    c.restore();
+
+    // rim and highlights
+    c.save();
+    c.beginPath(); c.arc(mag.x,mag.y,r,0,Math.PI*2);
+    c.strokeStyle='rgba(0,0,0,.9)'; c.lineWidth=10*dpr; c.stroke();
+    c.strokeStyle='#68747f'; c.lineWidth=5*dpr; c.stroke();
+    c.strokeStyle='rgba(255,255,255,.55)'; c.lineWidth=2*dpr; c.beginPath(); c.arc(mag.x,mag.y,r-8*dpr,degToRad(205),degToRad(315)); c.stroke();
+    c.strokeStyle='rgba(255,255,255,.32)'; c.lineWidth=5*dpr; c.beginPath(); c.arc(mag.x-r*.25,mag.y-r*.25,r*.48,degToRad(205),degToRad(260)); c.stroke();
+    c.restore();
+  }
+
+  function render(){
+    drawScene(bctx);
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(base,0,0);
+    drawMagnifier(ctx);
+  }
+
+  function animate(now){
+    const dt = Math.min(0.03, (now-lastT)/1000);
+    lastT = now;
+    step(dt);
+    updateTimer();
+    render();
+    requestAnimationFrame(animate);
+  }
+  updateAngleUI();
+  updateMotionUI();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
