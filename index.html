@@ -154,10 +154,8 @@
     <ol class="instructions">
       <li>Choose Earth or the unknown planet.</li>
       <li>Move the pivot between 0 cm and 50 cm.</li>
-      <li>Use the magnifier to read the pivot position on the meterstick.</li>
-      <li>Calculate the pivot-to-center distance using 50 cm minus the pivot reading.</li>
+      <li>Use the magnifier to read the pivot position on the meterstick if needed.</li>
       <li>Pull the meterstick left or right, release it, and use the stopwatch to time oscillations.</li>
-      <li>Record your data outside the sim and repeat for several pivot positions.</li>
     </ol>
   </div>
 </div>
@@ -291,7 +289,7 @@
   });
   magBtn.addEventListener('click', () => {
     showMag = !showMag;
-    magBtn.textContent = showMag ? 'Magnifier On' : 'Magnifier Off';
+    magBtn.textContent = showMag ? 'Magnifier Off' : 'Magnifier On';
     magBtn.classList.toggle('selected', showMag);
   });
 
